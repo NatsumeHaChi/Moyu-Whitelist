@@ -1,0 +1,198 @@
+name: Moyu daily whitelist
+on:
+  schedule:
+    - cron: '17 19 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/moyu.yml']
+permissions:
+  contents: write
+concurrency: moyu-main
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Filter official ddgksf2013 StartUpAds rules
+        shell: python
+        run: |
+          """Only add literal ad paths from ddgksf2013. Never copy upstream regex, scripts or MITM."""
+          import datetime, hashlib, pathlib, re, urllib.request
+          P = pathlib.Path
+          SOURCE = 'https://ddgksf2013.top/rewrite/StartUpAds.conf'
+          BASE = r'''#!name=墨鱼去广告 · 个人白名单 v5
+          #!desc=仅广告规则。覆盖解密主机列表，不自动开启解密。无远程脚本。
+          # 按 ddgksf2013 StartUpAds (2025-08) 与 BilibiliAds (2025-07) 公开存档筛选改写。无远程脚本。
+
+          [Rule]
+          # 独立广告主机，无需解密。按整个主机拒绝。
+          DOMAIN,ad.cj.sina.cn,REJECT
+          DOMAIN,ad.lofter.com,REJECT
+          DOMAIN,ad.mcloud.139.com,REJECT
+          DOMAIN,ad.seeyouyima.com,REJECT
+          DOMAIN,adapi.izuiyou.com,REJECT
+          DOMAIN,adpai.thepaper.cn,REJECT
+          DOMAIN,adproxy.autohome.com.cn,REJECT
+          DOMAIN,ads.closeli.cn,REJECT
+          DOMAIN,advertise.bczeducation.cn,REJECT
+          DOMAIN,adx.zuoyebang.com,REJECT
+          DOMAIN,api-ad-product.huxiu.com,REJECT
+          DOMAIN,dynamicad.kfc.com.cn,REJECT
+          DOMAIN,ma-adx.ctrip.com,REJECT
+          DOMAIN,marketing-aibox.v.mitvos.com,REJECT
+
+          # HTTPS 广告路径。开启解密后匹配，主机内其他路径也会解密。
+          URL-REGEX,^https://aikanvod\.miguvideo\.com(?::443)?/video/p/i_adverseInterface\.jsp(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://api-new\.app\.acfun\.cn(?::443)?/rest/app/flash/screen/,REJECT-200
+          URL-REGEX,^https://api\.chelaile\.net\.cn(?::443)?/adpub/,REJECT-200
+          URL-REGEX,^https://api\.chelaile\.net\.cn(?::443)?/goocity/advert/,REJECT-200
+          URL-REGEX,^https://api\.douban\.com(?::443)?/b[^?]*/common_ads\?,REJECT-200
+          URL-REGEX,^https://api\.douban\.com(?::443)?/v2/app_ads/splash(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://api\.gameplus\.qq\.com(?::443)?/community\.OnloadSrv/GetPreloadScreenInfo(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://api\.gaoqingdianshi\.com(?::443)?/api/v\d/ad/,REJECT-200
+          URL-REGEX,^https://api\.ireader\.mobi(?::443)?/activity/ad/openScreen(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://api\.ireaderm\.net(?::443)?/activity/ad(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://api\.izuiyou\.com(?::443)?/ad/,REJECT-200
+          URL-REGEX,^https://api\.jxedt\.com(?::443)?/ad/,REJECT-200
+          URL-REGEX,^https://api\.kkmh\.com(?::443)?/v\d/(ad|advertisement)/,REJECT-200
+          URL-REGEX,^https://api\.kurobbs\.com(?::443)?/config/getOpenScreen(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://api\.tipsoon\.com(?::443)?/api/v\d/top/ad(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://api\.vistopia\.com\.cn(?::443)?/api/v\d/home/advertisement(?:[/?]|$),REJECT
+          URL-REGEX,^https://api\.wmpvp\.com(?::443)?/api/v\d/config/promote(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://api\.xiachufang\.com(?::443)?/v\d/ad/,REJECT-200
+          URL-REGEX,^https://api\.xiaoheihe\.cn(?::443)?/.*get_ads_info(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://api\.xiaoyuzhoufm\.com(?::443)?/v\d/flash-screen/list(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://api\.yikaobang\.com\.cn(?::443)?/client/main/homePageSmallAd(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://api\.yikaobang\.com\.cn(?::443)?/index\.php/Client/main/startPage(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://api\.zcool\.com\.cn(?::443)?/.*common/open-screen(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://api4\.bybutter\.com(?::443)?/v\d/app/placements/\d/advertisements(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://app-gw\.csdn\.net(?::443)?/silkroad-api/api/v\d/assemble/list/pub/channel/app_open_screen_ad(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://app\.58\.com(?::443)?/api/home/(advertising|appadv)(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://app\.api\.versa-ai\.com(?::443)?/launch/ads\?,REJECT-200
+          URL-REGEX,^https://app\.bilibili\.com(?::443)?/x/v2/splash/(?:list|show)(?:[/?]|$),REJECT-DICT
+          URL-REGEX,^https://app\.c\.nf\.migu\.cn(?::443)?/.*column/start(-)?up-pic(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://app\.hbooker\.com(?::443)?/setting/get_startpage_url_list(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://app\.peopleapp\.com(?::443)?/Api/\d+/HomeApi/(adv|getAdvertImage)(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://app3\.qdaily\.com(?::443)?/app\d/boot_advertisements\.json(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://appwk\.baidu\.com(?::443)?/xpage/interface/wknaad(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://atrace\.chelaile\.net\.cn(?::443)?/adpub/,REJECT-200
+          URL-REGEX,^https://atrace\.chelaile\.net\.cn(?::443)?/exhibit\?&adv_image,REJECT-200
+          URL-REGEX,^https://bbs-api\.miyoushe\.com(?::443)?/apihub/api/getAppSplash(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://bgw\.xinyue\.qq\.com(?::443)?/xyapi\.PageService/GetIndexPopFlash(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://bp-api\.bestv\.com\.cn(?::443)?/cms/api/free/open/advertisingV2(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://business\.msstatic\.com(?::443)?/advertiser/material(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://cdke\.youdao\.com(?::443)?/course3/recommend/dict/startup(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://cdn\.dianshihome\.com(?::443)?/static/ad/,REJECT-200
+          URL-REGEX,^https://comapi\.reader\.qq\.com(?::443)?/(common/adV|com-ad/config)(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://comicapi\.manhuashe\.com(?::443)?/v\d/(ads/adstrategys|public/startupactivity)(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://commontgw\.reader\.qq\.com(?::443)?/(common/adV|com-ad/config)(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://daoyu\.sdo\.com(?::443)?/api/userCommon/getAppStartAd(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://dili\.bdatu\.com(?::443)?/jiekou/ad(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://dj\.palmestore\.com(?::443)?/zybk/api/ad(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://fbchina\.flipchina\.cn(?::443)?/v2/ad/query/,REJECT-200
+          URL-REGEX,^https://games\.mobileapi\.hupu\.com(?::443)?/interfaceAdMonitor(?:[/?]|$),REJECT-IMG
+          URL-REGEX,^https://gateway\.36kr\.com(?::443)?/api/adx/ad/show(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://goblin\.hupu\.com(?::443)?/.+/interfaceAd/getOther(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://god\.gameyw\.netease\.com(?::443)?/v\d/ad/serving/app-start(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://gongdu\.youshu\.cc(?::443)?/m/open_screen/list_by_udid(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://hfapp-service\.qweather\.net(?::443)?/.*/ad/,REJECT-200
+          URL-REGEX,^https://igetcool-gateway\.igetcool\.com(?::443)?/app-api-other-server/white/open/ads\.json(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://ih2\.ireader\.com(?::443)?/zyapi/bookstore/ad(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://ih2\.ireader\.com(?::443)?/zyapi/self/screen/ad(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://ih2\.ireader\.com(?::443)?/zycl/api/ad(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://img\.jiemian\.com(?::443)?/ads/,REJECT-200
+          URL-REGEX,^https://info\.mina\.mi\.com(?::443)?/advertise/splash(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://ios\.sspai\.com(?::443)?/api/v3/recommend/page/get\?ad.*ios_home_modal,REJECT-200
+          URL-REGEX,^https://iphone\.ac\.qq\.com(?::443)?/.*/Support/bootScreen(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://iyes\.youku\.com(?::443)?/uts/v\d+/start(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://jdread-api\.jd\.com(?::443)?/jdread/api/channel/module/opens(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://lens\.leoao\.com(?::443)?/lens/.*(?:Advert|queryAppBanners)(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://list-app-m\.i4\.cn(?::443)?/getopfstadinfo\.xhtml(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://m\.api\.shaoxing\.com\.cn(?::443)?/v\d/start(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://mapi\.mafengwo\.cn(?::443)?/ad/get_launch_ad_list/v2(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://mrobot\.pconline\.com\.cn(?::443)?/s-900/onlineinfo/cms/launch(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://open\.78dm\.net(?::443)?/v\d/site/ad/,REJECT-200
+          URL-REGEX,^https://open3\.vistastory\.com(?::443)?/v3/api/index/loading_ad(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://overseas\.weico\.cc(?::443)?/portal\.php\?a=get_coopen_ads,REJECT-200
+          URL-REGEX,^https://p0\.pipi\.cn(?::443)?/adAdmin/\w+\.jpg\?,REJECT-IMG
+          URL-REGEX,^https://pic1\.chelaile\.net\.cn(?::443)?/adv/,REJECT-200
+          URL-REGEX,^https://r\.inews\.qq\.com(?::443)?/(?:getSplash|getBannerAds)(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://r\.inews\.qq\.com(?::443)?/getFullScreenPic(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://saad\.ms\.zhangyue\.net(?::443)?/ad/,REJECT-200
+          URL-REGEX,^https://service\.busi\.inke\.cn(?::443)?/api/flash/screen(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://siteapi\.zaixs\.com(?::443)?/.*/start_ad(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://superapp\.xgimi\.com(?::443)?/api/v1/app/ad/configs\?_sort=createdAt:Adesc,REJECT-200
+          URL-REGEX,^https://switch\.jumpvg\.com(?::443)?/jump/(?:getlaunchad|recommend/ad_conf)(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://syh\.zybang\.com(?::443)?/com/adx/,REJECT-200
+          URL-REGEX,^https://tiebac\.baidu\.com(?::443)?/c/f/ad/getFeedAd(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://tk\.lanjiyin\.com\.cn(?::443)?/ad/getAdList(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://top-widgets-api\.xiaozujian\.com(?::443)?/api/ad/config(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://wap\.ngchina\.cn(?::443)?/news/adverts(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://web\.chelaile\.net\.cn(?::443)?/api/adpub/ad(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://www\.hpoi\.net\.cn(?::443)?/api/item/startPage(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://www\.kujiale\.com(?::443)?/app/queryOpenPage(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://www\.pansearch\.me(?::443)?/api/adsite(?:[/?]|$),REJECT-DICT
+          URL-REGEX,^https://xapi\.xinmanhua\.net(?::443)?/splashgroups\?include=splashs,REJECT-200
+          URL-REGEX,^https://ytmsout\.radio\.cn(?::443)?/publish/recScreen/getLoadPage(?:[/?]|$),REJECT-200
+          URL-REGEX,^https://yyfapi\.huatu\.com(?::443)?/common/ad/,REJECT-200
+          URL-REGEX,^https://zone\.guiderank-app\.com(?::443)?/guiderank-web/app/ad/listLaunchADByCity\.do(?:[/?]|$),REJECT-200
+
+          [MITM]
+          # 只允许以下精确主机。请停用其他解密模块。
+          hostname = aikanvod.miguvideo.com, api-new.app.acfun.cn, api.chelaile.net.cn, api.douban.com, api.gameplus.qq.com, api.gaoqingdianshi.com, api.ireader.mobi, api.ireaderm.net, api.izuiyou.com, api.jxedt.com, api.kkmh.com, api.kurobbs.com, api.tipsoon.com, api.vistopia.com.cn, api.wmpvp.com, api.xiachufang.com, api.xiaoheihe.cn, api.xiaoyuzhoufm.com, api.yikaobang.com.cn, api.zcool.com.cn, api4.bybutter.com, app-gw.csdn.net, app.58.com, app.api.versa-ai.com, app.bilibili.com, app.c.nf.migu.cn, app.hbooker.com, app.peopleapp.com, app3.qdaily.com, appwk.baidu.com, atrace.chelaile.net.cn, bbs-api.miyoushe.com, bgw.xinyue.qq.com, bp-api.bestv.com.cn, business.msstatic.com, cdke.youdao.com, cdn.dianshihome.com, comapi.reader.qq.com, comicapi.manhuashe.com, commontgw.reader.qq.com, daoyu.sdo.com, dili.bdatu.com, dj.palmestore.com, fbchina.flipchina.cn, games.mobileapi.hupu.com, gateway.36kr.com, goblin.hupu.com, god.gameyw.netease.com, gongdu.youshu.cc, hfapp-service.qweather.net, igetcool-gateway.igetcool.com, ih2.ireader.com, img.jiemian.com, info.mina.mi.com, ios.sspai.com, iphone.ac.qq.com, iyes.youku.com, jdread-api.jd.com, lens.leoao.com, list-app-m.i4.cn, m.api.shaoxing.com.cn, mapi.mafengwo.cn, mrobot.pconline.com.cn, open.78dm.net, open3.vistastory.com, overseas.weico.cc, p0.pipi.cn, pic1.chelaile.net.cn, r.inews.qq.com, saad.ms.zhangyue.net, service.busi.inke.cn, siteapi.zaixs.com, superapp.xgimi.com, switch.jumpvg.com, syh.zybang.com, tiebac.baidu.com, tk.lanjiyin.com.cn, top-widgets-api.xiaozujian.com, wap.ngchina.cn, web.chelaile.net.cn, www.hpoi.net.cn, www.kujiale.com, www.pansearch.me, xapi.xinmanhua.net, ytmsout.radio.cn, yyfapi.huatu.com, zone.guiderank-app.com
+          '''
+          HOSTS = set(BASE.split('hostname = ')[1].strip().split(', '))
+          BLOCK = re.compile(r'bank|finance|stock|securit|wallet|insur|payment|cash|pay|fund|coin|crypto|loan|credit|trade|checkout|balance|login|oauth|passwd|token|ifast|fsmone|pdax|maya|ccb\.|alipay|tenpay', re.I)
+          if len(HOSTS)!=87 or any(not re.fullmatch('[a-z0-9.-]+',h) or BLOCK.search(h) for h in HOSTS):
+              raise ValueError('Check reviewed hosts')
+          def convert(line):
+              fields = line.replace(r'\/','/').split()
+              if len(fields)!=3 or fields[1]!='url' or fields[2] not in ('reject','reject-200','reject-dict','reject-img'):
+                  return None
+              pair=re.fullmatch(r'\^https?\??://([^/]+)/(.{2,150})',fields[0])
+              if not pair: return None
+              h,p=pair.groups()
+              h=h.replace(r'\.','.')
+              if h not in HOSTS or BLOCK.search(p): return None
+              # Reviewed templates. Insert only validated alphanumeric literals into the fixed image path.
+              if h=='lens.leoao.com' and p=='lens/.*Advertising':
+                  return r'URL-REGEX,^https://lens\.leoao\.com(?::443)?/lens/[^?]*Advertising(?:[/?]|$),REJECT-200'
+              if h=='p0.pipi.cn' and p.startswith('mediaplus/maoyantong_ads_fe/(') and ')' in p:
+                  codes=p.split('(',1)[1].split(')',1)[0].split('|')
+                  if 1<=len(codes)<=10 and all(re.fullmatch('[a-z0-9]{8}',c) for c in codes):
+                      return r'URL-REGEX,^https://p0\.pipi\.cn(?::443)?/mediaplus/maoyantong_ads_fe/(?:'+'|'.join(codes)+r')\w+\.jpg\?imageMogr2/quality/85,REJECT-IMG'
+                  return None
+              # Literal paths with static version digits only. No query, regex, pipe or wildcards.
+              p=p.removesuffix('$').replace(r'\.','.')
+              if not re.fullmatch(r'[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*(?:\.(?:json|jpg|png|do))?/?',p): return None
+              if not re.search(r'(?:^|[/_-])(?:ads?|adx|adv|advertising|advertisement|flashscreen|splash|openscreen|launchad)(?:[/_.-]|$)|getSplash|getStartAd|openScreenAd|launchAdvert',p,re.I): return None
+              pat='^https://'+re.escape(h).replace(r'\-','-')+'(?::443)?/'+re.escape(p.rstrip('/')).replace(r'\-','-')+'(?:[/?]|$)'
+              if any(re.search(i.split(',')[1],'https://'+h+'/'+p) for i in BASE.splitlines() if i.startswith('URL-REGEX,')):return None
+              return 'URL-REGEX,'+pat+','+fields[2].upper()
+          def build(data):
+              if not 20000<len(data)<500000 or '@ddgksf2013' not in data[:1600] or 'StartUpAds.conf' not in data[:1600] or data.count(' url reject')<200 or '<html' in data.lower():
+                  raise ValueError('Source unavailable or format changed')
+              if sum(h.replace('.',r'\.') in data or h in data for h in HOSTS)<45: raise ValueError('Low host overlap')
+              extra=sorted(set(filter(None,map(convert,data.splitlines()))))
+              if len(extra)>60: raise ValueError('Unexpected volume')
+              out=BASE.replace('个人白名单 v5','每日白名单').replace('[Rule]\n','[Rule]\n# Daily verified subset from '+SOURCE+'\n' + ''.join(x+'\n' for x in extra))
+              if out.split('[MITM]')[1]!=BASE.split('[MITM]')[1]: raise ValueError('Scope changed')
+              return out,len(extra)
+          if __name__=='__main__':
+              request=urllib.request.Request(SOURCE,headers={'User-Agent':'Quantumult%20X/1.5.0'})
+              with urllib.request.urlopen(request,timeout=25) as response:
+                  if response.geturl()!=SOURCE: raise ValueError('Unexpected redirect')
+                  data=response.read(1500000).decode()
+              out,n=build(data)
+              P('Moyu.module').write_text(out)
+              P('last-check.txt').write_text(f'{datetime.datetime.now(datetime.timezone.utc).isoformat()}\nSource SHA256 {hashlib.sha256(data.encode()).hexdigest()}\nHosts 87 | base URL 94 | additional paths {n}\n')
+
+      - name: Publish validated output
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- Moyu.module last-check.txt
+          git commit -m "Refresh verified Moyu subset"
+          git push origin HEAD:main

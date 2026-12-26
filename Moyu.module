@@ -1,4 +1,4 @@
-#!name=墨鱼去广告 · 每日白名单 · 开屏 v2
+#!name=墨鱼去广告 · 每日白名单 · 开屏 v3
 #!desc=仅广告规则。覆盖解密主机列表，不自动开启解密。无远程脚本。
 # 按 ddgksf2013 StartUpAds (2025-08) 与 BilibiliAds (2025-07) 公开存档筛选改写。无远程脚本。
 
@@ -7,6 +7,7 @@
 URL-REGEX,^https://lens\.leoao\.com(?::443)?/lens/[^?]*Advertising(?:[/?]|$),REJECT-200
 URL-REGEX,^https://p0\.pipi\.cn(?::443)?/mediaplus/maoyantong_ads_fe/(?:0fa3345c|2erwqe2f)\w+\.jpg\?imageMogr2/quality/85,REJECT-IMG
 # 独立广告主机，无需解密。按整个主机拒绝。
+DOMAIN,bootpreload.uve.weibo.com,REJECT
 DOMAIN,ad.cj.sina.cn,REJECT
 DOMAIN,ad.lofter.com,REJECT
 DOMAIN,ad.mcloud.139.com,REJECT

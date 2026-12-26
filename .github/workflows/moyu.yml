@@ -28,6 +28,7 @@ jobs:
 
           [Rule]
           # 独立广告主机，无需解密。按整个主机拒绝。
+          DOMAIN,bootpreload.uve.weibo.com,REJECT
           DOMAIN,ad.cj.sina.cn,REJECT
           DOMAIN,ad.lofter.com,REJECT
           DOMAIN,ad.mcloud.139.com,REJECT
@@ -189,7 +190,7 @@ jobs:
               if sum(h.replace('.',r'\.') in data or h in data for h in HOSTS)<45: raise ValueError('Low host overlap')
               extra=sorted(set(filter(None,map(convert,data.splitlines()))))
               if len(extra)>60: raise ValueError('Unexpected volume')
-              out=BASE.replace('个人白名单 v5','每日白名单 · 开屏 v2').replace('[Rule]\n','[Rule]\n# Daily verified subset from '+SOURCE+'\n' + ''.join(x+'\n' for x in extra))
+              out=BASE.replace('个人白名单 v5','每日白名单 · 开屏 v3').replace('[Rule]\n','[Rule]\n# Daily verified subset from '+SOURCE+'\n' + ''.join(x+'\n' for x in extra))
               if out.split('[MITM]')[1]!=BASE.split('[MITM]')[1]: raise ValueError('Scope changed')
               return out,len(extra)
           if __name__=='__main__':
@@ -199,7 +200,7 @@ jobs:
                   data=response.read(1500000).decode()
               out,n=build(data)
               P('Moyu.module').write_text(out)
-              P('last-check.txt').write_text(f'{datetime.datetime.now(datetime.timezone.utc).isoformat()}\nSource SHA256 {hashlib.sha256(data.encode()).hexdigest()}\nHosts 87 | base URL 93 | splash maps 4 | additional paths {n}\n')
+              P('last-check.txt').write_text(f'{datetime.datetime.now(datetime.timezone.utc).isoformat()}\nSource SHA256 {hashlib.sha256(data.encode()).hexdigest()}\nHosts 87 | domain rejects 15 | base URL 93 | splash maps 4 | additional paths {n}\n')
 
       - name: Publish validated output
         run: |

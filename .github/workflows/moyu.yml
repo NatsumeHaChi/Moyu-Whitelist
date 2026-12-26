@@ -19,7 +19,7 @@ jobs:
         shell: python
         run: |
           """Only add literal ad paths from ddgksf2013. Never copy upstream regex, scripts or MITM."""
-          import datetime, hashlib, pathlib, re, urllib.request
+          import datetime, hashlib, pathlib, re, urllib.request, json, base64
           P = pathlib.Path
           SOURCE = 'https://ddgksf2013.top/rewrite/StartUpAds.conf'
           BASE = r'''#!name=墨鱼去广告 · 个人白名单 v5
@@ -71,7 +71,6 @@ jobs:
           URL-REGEX,^https://app-gw\.csdn\.net(?::443)?/silkroad-api/api/v\d/assemble/list/pub/channel/app_open_screen_ad(?:[/?]|$),REJECT-200
           URL-REGEX,^https://app\.58\.com(?::443)?/api/home/(advertising|appadv)(?:[/?]|$),REJECT-200
           URL-REGEX,^https://app\.api\.versa-ai\.com(?::443)?/launch/ads\?,REJECT-200
-          URL-REGEX,^https://app\.bilibili\.com(?::443)?/x/v2/splash/(?:list|show)(?:[/?]|$),REJECT-DICT
           URL-REGEX,^https://app\.c\.nf\.migu\.cn(?::443)?/.*column/start(-)?up-pic(?:[/?]|$),REJECT-200
           URL-REGEX,^https://app\.hbooker\.com(?::443)?/setting/get_startpage_url_list(?:[/?]|$),REJECT-200
           URL-REGEX,^https://app\.peopleapp\.com(?::443)?/Api/\d+/HomeApi/(adv|getAdvertImage)(?:[/?]|$),REJECT-200
@@ -143,6 +142,19 @@ jobs:
           # 只允许以下精确主机。请停用其他解密模块。
           hostname = aikanvod.miguvideo.com, api-new.app.acfun.cn, api.chelaile.net.cn, api.douban.com, api.gameplus.qq.com, api.gaoqingdianshi.com, api.ireader.mobi, api.ireaderm.net, api.izuiyou.com, api.jxedt.com, api.kkmh.com, api.kurobbs.com, api.tipsoon.com, api.vistopia.com.cn, api.wmpvp.com, api.xiachufang.com, api.xiaoheihe.cn, api.xiaoyuzhoufm.com, api.yikaobang.com.cn, api.zcool.com.cn, api4.bybutter.com, app-gw.csdn.net, app.58.com, app.api.versa-ai.com, app.bilibili.com, app.c.nf.migu.cn, app.hbooker.com, app.peopleapp.com, app3.qdaily.com, appwk.baidu.com, atrace.chelaile.net.cn, bbs-api.miyoushe.com, bgw.xinyue.qq.com, bp-api.bestv.com.cn, business.msstatic.com, cdke.youdao.com, cdn.dianshihome.com, comapi.reader.qq.com, comicapi.manhuashe.com, commontgw.reader.qq.com, daoyu.sdo.com, dili.bdatu.com, dj.palmestore.com, fbchina.flipchina.cn, games.mobileapi.hupu.com, gateway.36kr.com, goblin.hupu.com, god.gameyw.netease.com, gongdu.youshu.cc, hfapp-service.qweather.net, igetcool-gateway.igetcool.com, ih2.ireader.com, img.jiemian.com, info.mina.mi.com, ios.sspai.com, iphone.ac.qq.com, iyes.youku.com, jdread-api.jd.com, lens.leoao.com, list-app-m.i4.cn, m.api.shaoxing.com.cn, mapi.mafengwo.cn, mrobot.pconline.com.cn, open.78dm.net, open3.vistastory.com, overseas.weico.cc, p0.pipi.cn, pic1.chelaile.net.cn, r.inews.qq.com, saad.ms.zhangyue.net, service.busi.inke.cn, siteapi.zaixs.com, superapp.xgimi.com, switch.jumpvg.com, syh.zybang.com, tiebac.baidu.com, tk.lanjiyin.com.cn, top-widgets-api.xiaozujian.com, wap.ngchina.cn, web.chelaile.net.cn, www.hpoi.net.cn, www.kujiale.com, www.pansearch.me, xapi.xinmanhua.net, ytmsout.radio.cn, yyfapi.huatu.com, zone.guiderank-app.com
           '''
+          # Bilibili splash only. No response scripts, no extra MITM hosts.
+          def splash_maps():
+              rows=['[Map Local]', '# Bilibili splash v2: local JSON, including preloaded campaigns']
+              for route in ['list','show','event/list2','brand/list']:
+                  data=dict(list=[],show=[],event_list=[])
+                  if route!='brand/list':
+                      data.update(keep_ids=[],max_time=0)
+                  body=json.dumps(dict(code=0,message='0',ttl=1,data=data),separators=(',',':'))
+                  payload=base64.b64encode(body.encode()).decode()
+                  pattern=r'^https://app\.bilibili\.com(?::443)?/x/v2/splash/'+route+r'/?(?:\?.*)?$'
+                  rows.append(pattern+' data-type=base64 data="'+payload+'" status-code=200 header="Content-Type:application/json"')
+              return '\n'.join(rows)+'\n\n'
+          BASE=BASE.replace('[MITM]',splash_maps()+'[MITM]')
           HOSTS = set(BASE.split('hostname = ')[1].strip().split(', '))
           BLOCK = re.compile(r'bank|finance|stock|securit|wallet|insur|payment|cash|pay|fund|coin|crypto|loan|credit|trade|checkout|balance|login|oauth|passwd|token|ifast|fsmone|pdax|maya|ccb\.|alipay|tenpay', re.I)
           if len(HOSTS)!=87 or any(not re.fullmatch('[a-z0-9.-]+',h) or BLOCK.search(h) for h in HOSTS):
@@ -155,7 +167,7 @@ jobs:
               if not pair: return None
               h,p=pair.groups()
               h=h.replace(r'\.','.')
-              if h not in HOSTS or BLOCK.search(p): return None
+              if h not in HOSTS or BLOCK.search(p) or h=="app.bilibili.com": return None
               # Reviewed templates. Insert only validated alphanumeric literals into the fixed image path.
               if h=='lens.leoao.com' and p=='lens/.*Advertising':
                   return r'URL-REGEX,^https://lens\.leoao\.com(?::443)?/lens/[^?]*Advertising(?:[/?]|$),REJECT-200'
@@ -177,7 +189,7 @@ jobs:
               if sum(h.replace('.',r'\.') in data or h in data for h in HOSTS)<45: raise ValueError('Low host overlap')
               extra=sorted(set(filter(None,map(convert,data.splitlines()))))
               if len(extra)>60: raise ValueError('Unexpected volume')
-              out=BASE.replace('个人白名单 v5','每日白名单').replace('[Rule]\n','[Rule]\n# Daily verified subset from '+SOURCE+'\n' + ''.join(x+'\n' for x in extra))
+              out=BASE.replace('个人白名单 v5','每日白名单 · 开屏 v2').replace('[Rule]\n','[Rule]\n# Daily verified subset from '+SOURCE+'\n' + ''.join(x+'\n' for x in extra))
               if out.split('[MITM]')[1]!=BASE.split('[MITM]')[1]: raise ValueError('Scope changed')
               return out,len(extra)
           if __name__=='__main__':
@@ -187,7 +199,7 @@ jobs:
                   data=response.read(1500000).decode()
               out,n=build(data)
               P('Moyu.module').write_text(out)
-              P('last-check.txt').write_text(f'{datetime.datetime.now(datetime.timezone.utc).isoformat()}\nSource SHA256 {hashlib.sha256(data.encode()).hexdigest()}\nHosts 87 | base URL 94 | additional paths {n}\n')
+              P('last-check.txt').write_text(f'{datetime.datetime.now(datetime.timezone.utc).isoformat()}\nSource SHA256 {hashlib.sha256(data.encode()).hexdigest()}\nHosts 87 | base URL 93 | splash maps 4 | additional paths {n}\n')
 
       - name: Publish validated output
         run: |
